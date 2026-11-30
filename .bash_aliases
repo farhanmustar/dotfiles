@@ -45,18 +45,33 @@ alias install-build-deps="sudo mk-build-deps --install --tool='apt-get -o Debug:
 alias pwsh='powershell -Command'
 alias explore='pwsh start . && exit'
 
+# Print names of Hyper-V VMs in the given states (running off saved paused).
+_VM_JS="${XDG_CACHE_HOME:-$HOME/.cache}/hyperv-vms.js"
+_VM_CSCRIPT=/mnt/c/Windows/System32/cscript.exe
+
 _get_vm_status()
 {
-  params=''
+  local arg filter=''
   for arg in "$@"
   do
-    if [ -n "$params" ]
-    then
-      params="$params,"
-    fi
-    params="$params\"$arg\""
+    case ${arg,,} in
+      running) filter+="${filter:+ OR }EnabledState = 2" ;;
+      off)     filter+="${filter:+ OR }EnabledState = 3" ;;
+      saved)   filter+="${filter:+ OR }EnabledState = 6" ;;
+      paused)  filter+="${filter:+ OR }EnabledState = 9" ;;
+    esac
   done
-  echo "$(pwsh get-vm \| where-object\{\$_.state -in \@\($params\)\} \| select-object -expand name | tr -d "\r")"
+  mkdir -p "${_VM_JS%/*}"
+  cat > "$_VM_JS" <<'EOF'
+var svc = GetObject("winmgmts:{impersonationLevel=impersonate}!\\\\.\\root\\virtualization\\v2");
+var where = "Caption = 'Virtual Machine'";
+if (WScript.Arguments.length > 0) where += " AND (" + WScript.Arguments(0) + ")";
+// 0x30: forward-only and return immediately, so rows stream as enumerated.
+var rows = svc.ExecQuery("SELECT ElementName FROM Msvm_ComputerSystem WHERE " + where, "WQL", 0x30);
+for (var e = new Enumerator(rows); !e.atEnd(); e.moveNext()) WScript.StdOut.WriteLine(e.item().ElementName);
+EOF
+  "$_VM_CSCRIPT" //Nologo //E:jscript "$(wslpath -w "$_VM_JS")" ${filter:+"$filter"} \
+    </dev/null 2>/dev/null | tr -d '\r'
 }
 
 _pwsh()
@@ -116,7 +131,7 @@ _pwsh()
         vmconnect)
           case ${prev} in
             localhost)
-              COMPREPLY=($(compgen -W "$(pwsh get-vm \| select-object -expand name | tr -d "\r")" -- ${cur}))
+              COMPREPLY=($(compgen -W "$(_get_vm_status)" -- ${cur}))
               ;;
           esac
           ;;
