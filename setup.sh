@@ -10,6 +10,7 @@ read -p "Setup byobu? (y/n) : " byobuyn
 read -p "Update git using git-core ppa? (y/n) : " gityn
 read -p "Install git-delta? (y/n) " gitdeltayn
 read -p "Install neovim and its companion? (y/n) : " nvimyn
+read -p "Harden SSH (key-only login, disable root)? (y/n) : " sshyn
 
 if [ "$tzyn" = "y" ]; then
   echo "TZ='Asia/Kuala_Lumpur'; export TZ" >> ~/.profile
@@ -58,4 +59,43 @@ if [ "$nvimyn" = "y" ]; then
   sudo update-alternatives --install $(which vim || echo "/usr/bin/vim") vim $(which nvim) 50
   sudo update-alternatives --install /usr/bin/editor editor /usr/bin/vim 100
   vim -c PlugInstall -c "qa"
+fi
+
+if [ "$sshyn" = "y" ]; then
+  keys=$(ssh-add -L 2>/dev/null)
+  if [ -z "$keys" ]; then
+    echo "ERROR: ssh-add -L returned no keys. Load your keys into the agent first."
+    echo "Skipping SSH hardening to avoid lockout."
+  else
+    mkdir -p ~/.ssh
+    chmod 700 ~/.ssh
+    touch ~/.ssh/authorized_keys
+    chmod 600 ~/.ssh/authorized_keys
+    while IFS= read -r key; do
+      grep -qF "$key" ~/.ssh/authorized_keys || echo "$key" >> ~/.ssh/authorized_keys
+    done <<< "$keys"
+    echo "Added $(echo "$keys" | wc -l) key(s) to ~/.ssh/authorized_keys (duplicates skipped)."
+
+    if [ "$UBUNTU_YEAR" -le 20 ]; then
+      kbd_auth="ChallengeResponseAuthentication no"
+    else
+      kbd_auth="KbdInteractiveAuthentication no"
+    fi
+
+    sudo tee /etc/ssh/sshd_config.d/99-hardening.conf > /dev/null <<EOF
+PasswordAuthentication no
+PermitRootLogin no
+$kbd_auth
+PermitEmptyPasswords no
+MaxAuthTries 3
+EOF
+
+    if sudo sshd -t; then
+      sudo systemctl restart sshd
+      echo "SSH hardened: password login disabled, root login disabled."
+    else
+      echo "ERROR: sshd config test failed. Removing hardening config."
+      sudo rm -f /etc/ssh/sshd_config.d/99-hardening.conf
+    fi
+  fi
 fi
