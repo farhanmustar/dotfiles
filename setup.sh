@@ -10,6 +10,7 @@ read -p "Setup byobu? (y/n) : " byobuyn
 read -p "Update git using git-core ppa? (y/n) : " gityn
 read -p "Install git-delta? (y/n) " gitdeltayn
 read -p "Install neovim and its companion? (y/n) : " nvimyn
+read -p "Install devscripts and equivs? (y/n) : " devscriptsyn
 read -p "Harden SSH (key-only login, disable root)? (y/n) : " sshyn
 
 if [ "$tzyn" = "y" ]; then
@@ -59,6 +60,11 @@ if [ "$nvimyn" = "y" ]; then
   sudo update-alternatives --install $(which vim || echo "/usr/bin/vim") vim $(which nvim) 50
   sudo update-alternatives --install /usr/bin/editor editor /usr/bin/vim 100
   vim -c PlugInstall -c "qa"
+fi
+
+if [ "$devscriptsyn" = "y" ]; then
+  sudo apt-get update
+  sudo apt-get install devscripts equivs -y
 fi
 
 if [ "$sshyn" = "y" ]; then
