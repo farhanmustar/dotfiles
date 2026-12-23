@@ -404,6 +404,19 @@ function! s:Terminal() abort
 endfunction
 command! Terminal call s:Terminal()
 
+" claude-code.nvim queues a forced startinsert on every window/buffer change
+function! s:MuteClaudeAutoInsert() abort
+lua << EOF
+  local ok, claude = pcall(require, 'claude-code')
+  local window = ok and claude.config.window
+  if not window or window.start_in_normal_mode then return end
+  window.start_in_normal_mode = true
+  vim.schedule(function()
+    vim.schedule(function() window.start_in_normal_mode = false end)
+  end)
+EOF
+endfunction
+
 " terminal file path navigation
 function! s:TerminalOpenFile(stay_in_terminal) abort
   " Get the text under cursor (broader than <cfile> to include :line:col)
@@ -427,6 +440,11 @@ function! s:TerminalOpenFile(stay_in_terminal) abort
 
   if empty(l:file)
     echo 'No file path under cursor'
+    return
+  endif
+
+  if !filereadable(l:file)
+    echo 'File not found: ' . l:file
     return
   endif
 
@@ -461,14 +479,16 @@ function! s:TerminalOpenFile(stay_in_terminal) abort
 
   " Return to terminal if requested
   if a:stay_in_terminal
+    call s:MuteClaudeAutoInsert()
     execute l:term_win . 'wincmd w'
   endif
 endfunction
 
 augroup terminal
   autocmd!
-  autocmd TermOpen * nnoremap <buffer> <silent> <CR> :call <SID>TerminalOpenFile(1)<CR>
-  autocmd TermOpen * nnoremap <buffer> <silent> o :call <SID>TerminalOpenFile(0)<CR>
+  " <Cmd> avoids CmdlineLeave, which also triggers claude-code.nvim's startinsert
+  autocmd TermOpen * nnoremap <buffer> <silent> <CR> <Cmd>call <SID>TerminalOpenFile(1)<CR>
+  autocmd TermOpen * nnoremap <buffer> <silent> o <Cmd>call <SID>TerminalOpenFile(0)<CR>
 augroup END
 
 
