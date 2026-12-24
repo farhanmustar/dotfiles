@@ -35,7 +35,7 @@ endfunction
 
 augroup gitfiletype
   autocmd!
-  autocmd FileType git setlocal foldmethod=expr foldexpr=GitDiffFoldExpr()
+  autocmd FileType git,diff setlocal foldmethod=expr foldexpr=GitDiffFoldExpr()
   " TODO: consider modify isfname
   autocmd FileType git nmap <buffer> gF viWogf
 augroup END

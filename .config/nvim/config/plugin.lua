@@ -244,7 +244,7 @@ vim.keymap.set('n', '<leader>>', 'zO', {silent = true})
 vim.keymap.set('n', '<leader><', 'zC', {silent = true})
 require('ufo').setup({
   provider_selector = function(bufnr, filetype, buftype) -- luacheck: ignore 212
-    if filetype == 'git' then
+    if filetype == 'git' or filetype == 'diff' then
       return ''
     end
     if vim.api.nvim_buf_line_count(bufnr) > 10000 then
