@@ -83,7 +83,7 @@
 [user]
   ; email = farhanmustar@gmail.com
   ; name = Farhan Mustar
-  ; signingkey = ~/dotfiles/.ssh/farhan_devo_2025.pub
+  ; signingkey = ~/dotfiles/.ssh/farhan_devo_2027.pub
 
 [gpg]
   ; format = ssh
